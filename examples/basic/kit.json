@@ -1,0 +1,90 @@
+{
+  "name": "My Drum Kit",
+  "version": 2,
+  "createdAt": "2026-03-25T12:00:00Z",
+  "reverbEnabled": true,
+  "reverbRoomSize": 0.4,
+  "reverbDecay": 0.3,
+  "reverbWetLevel": 0.8,
+  "delayEnabled": true,
+  "delayTimeMs": 375.0,
+  "delayFeedback": 0.4,
+  "delayDamping": 0.3,
+  "delayWetLevel": 0.7,
+  "mainVolume": 1.0,
+  "pads": [
+    {
+      "index": 0,
+      "name": "Kick",
+      "midiNote": 36,
+      "chokeGroup": 0,
+      "volumeDB": 0,
+      "volume": 1.0,
+      "sampleFilename": "kick.wav",
+      "eqLow": 2.0,
+      "eqMid": 0,
+      "eqHigh": 0,
+      "eqLowFreq": 80,
+      "eqMidFreq": 1000,
+      "eqHighFreq": 5000,
+      "pan": 0,
+      "reverbSend": 0.1,
+      "dryLevel": 1.0,
+      "delaySend": 0,
+      "playbackRate": 1.0,
+      "outputBus": 1,
+      "trimStart": null,
+      "trimEnd": null,
+      "fadeOut": 5.0,
+      "startDelay": 0,
+      "attackMs": 3.0,
+      "gain": 2.0,
+      "sampleMode": "single"
+    },
+    {
+      "index": 1,
+      "name": "Snare",
+      "midiNote": 38,
+      "chokeGroup": 0,
+      "volume": 1.0,
+      "sampleFilename": "snare_med.wav",
+      "reverbSend": 0.3,
+      "delaySend": 0.25,
+      "outputBus": 2,
+      "fadeOut": 10.0,
+      "sampleMode": "velocityLayers",
+      "layers": [
+        { "sampleFilename": "snare_soft.wav", "velocityLow": 1, "velocityHigh": 42, "trimStart": null, "trimEnd": null },
+        { "sampleFilename": "snare_med.wav", "velocityLow": 43, "velocityHigh": 84, "trimStart": 1024, "trimEnd": 22050 },
+        { "sampleFilename": "snare_hard.wav", "velocityLow": 85, "velocityHigh": 127, "trimStart": null, "trimEnd": null }
+      ]
+    },
+    {
+      "index": 2,
+      "name": "Closed HH",
+      "midiNote": 42,
+      "chokeGroup": 1,
+      "volume": 1.0,
+      "sampleFilename": "hihat_closed.wav",
+      "sampleMode": "roundRobin",
+      "roundRobinMode": "sequential",
+      "roundRobinSamples": [
+        { "filename": "hihat_closed_1.wav", "trimStart": null, "trimEnd": null },
+        { "filename": "hihat_closed_2.wav", "trimStart": null, "trimEnd": null },
+        { "filename": "hihat_closed_3.wav", "trimStart": 100, "trimEnd": 20000 }
+      ]
+    },
+    {
+      "index": 3,
+      "name": "Open HH",
+      "midiNote": 46,
+      "chokeGroup": 1,
+      "volume": 0.85,
+      "sampleFilename": "hihat_open.wav",
+      "reverbSend": 0.2,
+      "playbackRate": 0.94,
+      "allowOverlappingRetrigger": true,
+      "fadeOut": 50.0
+    }
+  ]
+}

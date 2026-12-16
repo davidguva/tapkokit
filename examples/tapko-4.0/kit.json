@@ -1,0 +1,100 @@
+{
+  "name": "Loop Jam",
+  "version": 2,
+  "createdAt": "2026-12-16T12:00:00Z",
+  "category": "Loops",
+  "mainVolume": 1.0,
+  "velocityCurve": "soft",
+  "reverbEnabled": true,
+  "reverbType": "plate",
+  "reverbDecaySeconds": 1.6,
+  "delayEnabled": true,
+  "delaySyncEnabled": true,
+  "delaySyncDivision": "1/8D",
+  "delayFeedback": 0.4,
+  "functionPadsEnabled": true,
+  "functionPadPlacement": "bottom",
+  "functionPads": [
+    {
+      "index": 0, "name": "Bank", "color": "teal", "mode": "toggle",
+      "actions": [ { "kind": "bank", "bankTarget": "next" } ]
+    },
+    {
+      "index": 1, "name": "Stop", "color": "red", "mode": "toggle",
+      "midiNote": 72, "midiChannel": 10,
+      "actions": [ { "kind": "stopLoops" } ]
+    },
+    {
+      "index": 2, "name": "Dub", "color": "orange", "mode": "hold",
+      "actions": [
+        { "kind": "padSend", "bus": "delay", "pads": [1], "onValue": 0.6, "offValue": 0 },
+        { "kind": "soundFX", "pads": [0], "effects": ["filter"] }
+      ]
+    },
+    { "index": 3, "name": "F4" }
+  ],
+  "pads": [
+    {
+      "index": 0,
+      "name": "Kick",
+      "midiNote": 36,
+      "volume": 1.0,
+      "sampleFilename": "kick.wav",
+      "soundFX": {
+        "saturation": { "enabled": true, "mode": "tube", "driveDB": 12, "mix": 0.7, "outputDB": -2 },
+        "filter": { "enabled": false, "mode": "lowPass", "cutoffHz": 900, "resonance": 3 }
+      }
+    },
+    {
+      "index": 1,
+      "name": "Snare",
+      "midiNote": 38,
+      "volume": 1.0,
+      "sampleMode": "velocityLayers",
+      "layers": [
+        { "sampleFilename": "snare_soft.wav", "velocityLow": 1, "velocityHigh": 30 },
+        { "sampleFilename": "snare_med.wav", "velocityLow": 31, "velocityHigh": 100 },
+        { "sampleFilename": "snare_hard.wav", "velocityLow": 101, "velocityHigh": 127 }
+      ]
+    },
+    {
+      "index": 4,
+      "name": "Drum Loop",
+      "midiNote": 41,
+      "chokeGroup": 2,
+      "volume": 0.9,
+      "sampleFilename": "drums_93bpm.wav",
+      "playMode": "loop",
+      "loop": { "quantize": "bar", "syncEnabled": true, "beats": 8, "keepPitch": true, "crossfadeMs": 8 }
+    },
+    {
+      "index": 5,
+      "name": "Drum Fill Loop",
+      "midiNote": 43,
+      "chokeGroup": 2,
+      "volume": 0.9,
+      "sampleFilename": "drums_fill_93bpm.wav",
+      "playMode": "loop",
+      "loop": { "quantize": "loopEnd", "syncEnabled": true, "beats": 4, "keepPitch": true, "startMs": 120 }
+    },
+    {
+      "index": 6,
+      "name": "Pad",
+      "midiNote": 45,
+      "volume": 0.8,
+      "sampleFilename": "pad_c.wav",
+      "playMode": "loopHold",
+      "reverse": true
+    }
+  ],
+  "bankPads": [
+    {
+      "index": 16,
+      "name": "Vox",
+      "midiNote": 60,
+      "volume": 1.0,
+      "sampleFilename": "vox_hey.wav",
+      "playMode": "hold"
+    }
+  ]
+}
