@@ -1,0 +1,53 @@
+{
+  "name": "Output FX Jam",
+  "version": 2,
+  "createdAt": "2026-12-25T12:00:00Z",
+  "mainVolume": 1.0,
+  "outputFX": {
+    "enabled": true,
+    "filter": { "enabled": false, "position": -0.4, "resonance": 0.3 },
+    "tape": { "enabled": true, "wow": 0.2, "flutter": 0.1, "driveDB": 4, "toneHz": 11000, "hiss": 0.05 },
+    "compressor": { "enabled": true, "amount": 0.5, "attackMs": 10, "releaseMs": 0, "mix": 1 },
+    "stutterBeats": 0.25,
+    "tapeStopBeats": 2
+  },
+  "functionPadsEnabled": true,
+  "functionPadPlacement": "bottom",
+  "functionPads": [
+    {
+      "index": 0, "name": "Sweep", "color": "orange", "mode": "hold",
+      "actions": [ { "kind": "outputFX", "outputSections": ["filter"] } ]
+    },
+    {
+      "index": 1, "name": "Stutter", "color": "red", "mode": "hold",
+      "actions": [ { "kind": "glitch", "glitchMode": "stutter", "glitchBeats": 0.25 } ]
+    },
+    {
+      "index": 2, "name": "Stop", "color": "yellow", "mode": "toggle",
+      "actions": [ { "kind": "glitch", "glitchMode": "tapeStop", "glitchBeats": 2 } ]
+    },
+    {
+      "index": 3, "name": "Sub", "color": "green", "mode": "toggle",
+      "actions": [ { "kind": "soundFX", "pads": [0], "effects": ["bass"] } ]
+    }
+  ],
+  "pads": [
+    {
+      "index": 0,
+      "name": "Kick",
+      "midiNote": 36,
+      "volume": 1.0,
+      "sampleFilename": "kick.wav",
+      "soundFX": {
+        "bass": { "enabled": true, "subDB": 4, "lowDB": -2, "tuneHz": 50, "tail": -0.3 }
+      }
+    },
+    {
+      "index": 1,
+      "name": "Snare",
+      "midiNote": 38,
+      "volume": 1.0,
+      "sampleFilename": "snare.wav"
+    }
+  ]
+}

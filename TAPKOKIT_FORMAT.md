@@ -10,6 +10,8 @@ A `.tapkokit` file is a standard **ZIP archive** (using either Store or Deflate 
 
 ## Archive Structure
 
+Since 4.1 Tapko's export puts only the samples the kit uses (every pad of every bank, velocity layers, round robin samples and single versions; names compared case-insensitively) into `Samples/`; other files in the kit's folder (Render Pad or slice leftovers, replaced samples) stay on the device. If kit.json can't be read, every sample is exported as before.
+
 ### Standard Layout (Recommended)
 
 ```
@@ -86,6 +88,7 @@ All top-level fields are safe to omit on import — the importer uses `decodeIfP
 | `delayLevelTrimDB` | float | No | `0.8` | Delay output trim in dB: −24 to +6; see `reverbLevelTrimDB`. |
 | `reverbPresetID` / `reverbPresetName` | string | No | `null` | The reverb preset these settings were set from or saved as (`factory.reverb.*` for factory presets, otherwise an id from the user's preset library). The settings above always hold the full sound; this only lets Tapko show the preset and offer to save it into a library that doesn't have it. |
 | `delayPresetID` / `delayPresetName` | string | No | `null` | Same, for the delay. |
+| `outputFXPresetID` / `outputFXPresetName` | string | No | `null` | Since 4.1. Same, for `outputFX` (`factory.outputFX.*` for factory presets). Older Tapko versions ignore them. |
 | `delayToReverb` | float | No | `0` | How much of the delay's output (before `delayWetLevel`) feeds the reverb, 0.0–1.0, so the echoes get reverb too. Only while the reverb is enabled. |
 | `mainVolume` | float | No | `1.0` | Global kit output volume: 0.0–2.0 (1.0 = unity). |
 | `functionPadsEnabled` | boolean | No | `false` | Enables the optional 4-pad function strip around the main grid. |
@@ -94,6 +97,7 @@ All top-level fields are safe to omit on import — the importer uses `decodeIfP
 | `volumeNudgeEnabled` | boolean | No | `false` | When `true`, the pad volume swipe applies a single fixed dB step per swipe to the swiped pad's own current volume, instead of scaling it continuously. Other pads are not affected. |
 | `volumeNudgeIntervalDB` | float | No | `2.0` | dB step used per swipe when `volumeNudgeEnabled` is `true`. Range 0.1–12.0. |
 | `velocityCurve` | string | No | absent | Since 4.0. How incoming MIDI velocity is shaped before it picks a velocity layer and sets the level: `"linear"` (as played), `"soft"` (light hits louder, 127·√(v/127)), `"hard"` (needs harder hits, 127·(v/127)²) or `"fixed"` (every MIDI hit at 127; shown as "Full"). Only external MIDI (controller, e-drums, host) is shaped; on-screen taps and the sequencer are not. Absent, `null`, `"linear"` or an unknown value = linear. Not written when linear. Older Tapko versions ignore it. |
+| `outputFX` | object | No | absent | Since 4.1. Output FX on everything leaving Main (after the reverb and delay returns, before Main Volume); see OutputFX Object. Not written when the master and every section are off and the other values are defaults. Older Tapko versions ignore it. |
 | `category` | string | No | `null` | Since 2.9.0. The category the kit is listed under in the kit list, e.g. `"Acoustic"`. Free text, trimmed, at most 40 characters, matched case-insensitively. Missing, `null` or blank = Uncategorized. Not written when Uncategorized. Older Tapko versions ignore it (and drop it if they save the kit). |
 
 **Tapko Space settings.** The reverb and delay sends run through the Tapko Space engine. A kit without the Space fields (made before Tapko Space) gets them derived from its original settings on load, so it sounds as it did: Hall, `reverbSpace` 0.42, `reverbDecaySeconds` and `reverbColor` from `reverbRoomSize`/`reverbDecay`, a `reverbLevelTrimDB` that keeps its loudness, no pre-delay, Clarity 0; a Clean delay, Width 0, Clarity 0, `delayColor` from `delayDamping`. The formulas are the `TapkoLegacy*` and `TapkoSpaceDelayColorFromDamping` functions in `DSPKernelWrapper.cpp`. "derived" defaults are those conversions of the original defaults (`reverbRoomSize`/`reverbDecay` 0.5, `delayDamping` 0.3). Synced delay times are capped at 2000 ms unless the division is one the engine syncs to natively (1/32, 1/16, 1/16D, 1/8, 1/8D, 1/4, 1/4D, 1/2).
@@ -206,14 +210,20 @@ Written only when at least one value differs from the defaults. Every sub-object
 | `pitchEnvelope.enabled` | boolean | `false` | Pitch envelope on. |
 | `pitchEnvelope.amountSemitones` | float | `12` | Each hit starts this many semitones away from the pad's pitch, -24…+24. |
 | `pitchEnvelope.decayMs` | float | `80` | 1–2000 ms to glide back to the pad's pitch. |
+| `bass.enabled` | boolean | `false` | Bass shaper on (since 4.1). The last stage of the pad's effects, after the filter. |
+| `bass.subDB` | float | `3` | -12…+12 dB: low shelf for the sub, its corner at 1.3 × `tuneHz`. |
+| `bass.lowDB` | float | `0` | -12…+12 dB: bell (Q 1) on the low bass / body at 2.2 × `tuneHz`. |
+| `bass.tuneHz` | float | `55` | 30–120 Hz: the kick's fundamental, which places both bands. |
+| `bass.tail` | float | `0` | -1…+1: how long the sub rings after each hit. Below 0 the sub is pulled down (up to -30 dB) after a short hold, sooner the lower; above 0 it is lifted (up to +9 dB) after 30 ms. 0 = as played. |
 
-Tapko writes every sub-object; a hand-written kit can leave out the ones it doesn't use:
+Tapko writes every sub-object except `bass`, which it writes only when it differs from its defaults (so pads without it keep the shape older Tapko wrote); a hand-written kit can leave out the ones it doesn't use:
 
 ```json
 "soundFX": {
   "saturation": { "enabled": true, "mode": "tube", "driveDB": 12, "mix": 0.7, "outputDB": -2 },
   "filter": { "enabled": true, "mode": "lowPass", "cutoffHz": 900, "resonance": 3, "envAmount": 2.5, "envDecayMs": 150 },
-  "pitchEnvelope": { "enabled": true, "amountSemitones": 12, "decayMs": 60 }
+  "pitchEnvelope": { "enabled": true, "amountSemitones": 12, "decayMs": 60 },
+  "bass": { "enabled": true, "subDB": 4, "lowDB": -2, "tuneHz": 50, "tail": -0.3 }
 }
 ```
 
@@ -276,6 +286,21 @@ When `functionPads` is present, each entry defines one function-strip pad. Tapko
 | `ccPressValue` | integer | No | `127` | Value sent on touch down. Range: 0–127. |
 | `ccReleaseValue` | integer | No | `0` | Value sent on touch up. Range: 0–127. |
 
+### OutputFX Object (Optional, since 4.1)
+
+Every field is optional; a missing or wrongly typed field takes its default and out-of-range values are clamped, so the kit always loads.
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `enabled` | boolean | `false` | Master switch, off by default. Each section also has its own `enabled`. (Alpha builds of 4.1 before 2026-12-25 defaulted to `true`; they always wrote the field.) |
+| `filter` | object | | `enabled` (`false`), `position` −1…1 (`0`; left of 0 = low-pass closing towards 60 Hz, right = high-pass opening up to 8 kHz, 0 = open), `resonance` 0…1 (`0.3`) |
+| `crush` | object | | `enabled` (`false`), `bits` 4…16 (`12`), `rate` 1…16 (`1`, sample-and-hold period), `mix` 0…1 (`1`) |
+| `tape` | object | | `enabled` (`false`), `wow` 0…1 (`0.2`), `flutter` 0…1 (`0.1`), `driveDB` 0…24 (`3`), `toneHz` 2000…20000 (`12000`), `hiss` 0…1 (`0`). Delays the output about 4 ms while on |
+| `room` | object | | `enabled` (`false`), `size` 0…1 (`0.3`), `decaySeconds` 0.2…1.5 (`0.6`), `tone` 0…1 (`0.5`), `mix` 0…0.4 (`0.12`) |
+| `compressor` | object | | "Glue" in the UI. `enabled` (`false`), `amount` 0…1 (`0.4`), `attackMs` 1…30 (`10`), `releaseMs` 0 = Auto or 50…1200 (`0`), `mix` 0…1 (`1`) |
+| `stutterBeats` | float | `0.25` | Length (beats) the host's Glitch Stutter parameter plays: 1, 0.5, 0.25 or 0.125 (others snap to the nearest) |
+| `tapeStopBeats` | float | `2` | Length (beats) the host's Glitch Tape Stop parameter plays: 0.5, 1, 2 or 4 |
+
 ### FunctionPadAction Object (Optional, 2.9+)
 
 Every action has an on state and an off state; `mode` decides when each is applied. Only the fields the `kind` uses are written; missing fields take their defaults. An action with a missing or unknown `kind` (from a newer Tapko) is skipped.
@@ -283,7 +308,7 @@ Every action has an on state and an off state; `mode` decides when each is appli
 | `kind` | Fields | On | Off |
 |--------|--------|----|-----|
 | `"padSend"` | `bus` (`"reverb"`/`"delay"`, default `"delay"`), `pads`, `onValue` (0–1, default 0.5), `offValue` (0–1, default 0) | the pads' reverb/delay send = `onValue` | = `offValue` |
-| `"soundFX"` | `pads`, `effects` (any of `"pitch"`, `"shape"`, `"drive"`, `"crush"`, `"filter"`) | those Sound FX on for the pads | off |
+| `"soundFX"` | `pads`, `effects` (any of `"pitch"`, `"shape"`, `"drive"`, `"crush"`, `"filter"`, and since 4.1 `"bass"`; older Tapko drops effects it doesn't know) | those Sound FX on for the pads | off |
 | `"mute"` | `pads` | pads muted | unmuted |
 | `"effectBus"` | `bus` (default `"reverb"`) | kit reverb/delay on (`reverbEnabled`/`delayEnabled`) | off |
 | `"playPads"` | `pads`, `velocity` (1–127, default 100) | plays the pads, on every press | — |
@@ -292,6 +317,8 @@ Every action has an on state and an off state; `mode` decides when each is appli
 | `"sequencer"` | `sequencer` object (see below) | direct playback/enable state or a press-only pattern/fill command | playback stops / sequencer disables for stateful commands; press-only commands ignore release |
 | `"stopLoops"` | — (since 4.0) | stops every loop pad that is playing, waiting for its beat/bar, or parked for the host's start, on every press | — |
 | `"bank"` | `bankTarget`: `"next"`, `"previous"`, `"a"`, `"b"`, `"c"`, `"d"` (since 4.0; missing or unknown = `"next"`) | changes the pad bank on screen (next/previous wrap D↔A); view-only, nothing in the kit changes | Hold mode with a fixed bank: back to the bank that was on screen at the press (if it's still showing); otherwise — |
+| `"outputFX"` | `outputSections`: any of `"filter"`, `"crush"`, `"tape"`, `"room"`, `"compressor"` (since 4.1; unknown names are dropped) | those Output FX sections on, and `outputFX.enabled` on | those sections off |
+| `"glitch"` | `glitchMode` `"stutter"`/`"tapeStop"` (unknown = `"stutter"`), `glitchBeats` (Stutter 1, 0.5, 0.25, 0.125; Tape Stop 0.5, 1, 2, 4; others snap) (since 4.1) | starts the glitch on the whole output (a Stutter waits for the next line of its length when a clock runs) | stops it (Tape Stop spins back up). Toggle mode: on/off on alternate presses, remembered until the kit changes |
 
 The optional `sequencer` object contains `command` (`playback`, `start`, `stop`,
 `pattern`, `fill`, `cancelFill`, `nextPattern`, `enabled`), `pattern` (0…2,
@@ -531,6 +558,7 @@ Before 4.0 the stored numbers were used as host-rate frames as they were, so on 
 - Avoid spaces (use underscores instead)
 - Filenames in `kit.json` must exactly match filenames in the archive
 - No path traversal (`../`) or absolute paths (`/`) allowed
+- Every sample filename in `kit.json` (`sampleFilename`, `singleVersions`, `layers`, round-robin `filename`) must be a plain file name: one name, no folders, not hidden. Since 4.1 the importer keeps only the last part of a path (`"Samples/kick.wav"` → `"kick.wav"`, `"../../x.wav"` → `"x.wav"`), clears a name that can't be made plain (`".."`, `".hidden.wav"`; a round-robin sample with one is dropped), and Tapko never loads a sample through a name with a `/` in it
 
 ## ZIP Archive Requirements
 
@@ -548,6 +576,10 @@ The importer enforces these safety checks:
 - **Path traversal protection:** Filenames containing `../`, starting with `/`, or starting with `..` are rejected
 - **Symlink resolution:** The resolved file path must stay within the extraction directory
 - **Decompression size limit:** Individual files larger than 256 MB after decompression are rejected
+- **Total size and entry limits (since 4.1):** an archive may list at most 20,000 entries and unpack to at most 1 GB in all (declared sizes, checked before anything is written). Backups (`.tapkobackup`) and media libraries (`.tapkomedia`) may hold up to 65,535 entries and 4 GB, the most a plain (non-ZIP64) ZIP holds
+- **Exact sizes (since 4.1):** every file must unpack to exactly the size the archive declares (a stored file's two sizes must match); otherwise the import fails as damaged
+- **Kit name:** the kit's folder is its name with only letters, digits, spaces, `-` and `_` kept. Since 4.1 a name with nothing left (only emoji or punctuation, like `"🥁🥁"`) gets `" Kit"` added (`"🥁🥁 Kit"`; a blank name becomes `"Untitled Kit"`), and an import whose folder another kit uses (`"Kit (2)"` and `"Kit 2"` share `Kit 2`) is treated as a name clash: Keep Both adds `" 2"`, `" 3"`, Overwrite replaces that kit
+- **Overwrite is a swap (since 4.1):** the import is unpacked and checked once, off the main thread, then the new kit is built in a hidden folder next to the old one and swapped in; if that fails, the old kit is untouched
 - **ZIP magic number:** The file must start with `PK\x03\x04` (standard ZIP local file header signature)
 
 ## Default MIDI Note Mapping
@@ -672,6 +704,7 @@ Tapko's `.tapkokit` importer is deliberately lenient so older, hand-authored, or
 - **Pads are normalized to 64 entries (four banks).** `pads` holds bank A and `bankPads` (optional, since 4.0) banks B–D. Missing indices are filled with empty pads (GM-mapped in bank A). The first pad seen at each index wins; a duplicate or out-of-range pad takes the first free slot (bank A first), and is dropped only when all 64 are taken.
 - **Identity fields default.** `index` defaults to the pad's position in the array, `name` to `"Pad {n+1}"`, `midiNote` to the GM default for that index, `chokeGroup` to `0`, and `volume`/`volumeDB` to unity (`1.0` / `0 dB`).
 - **Volume is expressed in dB (with linear fallback).** New kits write both `volumeDB` (dB, matches the on-pad reading and swipe range ±18 dB) and `volume` (legacy linear multiplier). Old kits that only carry `volume` are imported unchanged — the loader treats them as linear and the UI converts to dB for display via the cubic-aware formula `dB = 60 · log₁₀(volume)` (since the DSP kernel cubes the stored linear value). A legacy `"volume": 1.25` (previously shown as `125%`) therefore displays as approximately `+5.8 dB` on the pad after import — matching the actual audible gain — with no manual editing required.
+- **Unknown values fall back (since 4.1).** An enum value this Tapko doesn't know (a newer Tapko's `sampleMode`, `roundRobinMode`, `playMode`, `loop.quantize`, `reverbType`, `delayCharacter`, `delaySyncDivision`, `velocityCurve`, `functionPadPlacement`, a function pad's `color`/`mode`/`actionType`, Sound FX `mode`s, an action's `bus`/`bankTarget`) decodes as that field's default (single, sequential, one shot, off, hall, clean, 1/8, linear, bottom, …) instead of failing the kit; an action with an unknown `kind` is skipped as before. Before 4.1 one unknown value made the whole kit fail to load.
 - **Sample-file references must still resolve.** If a non-empty `sampleFilename` is present but the file is missing from the archive, the import fails with a "missing sample" error. This is intentional — silently dropping a referenced sample would produce a broken pad.
 
 This means the *only* hard requirements for a successful import are: (1) a valid ZIP archive, (2) a `kit.json` file inside it, (3) all *non-empty* sample filenames referenced from `kit.json` must exist in the archive.
@@ -690,7 +723,7 @@ Kits → Import also accepts a Koala Sampler song (`.koala`, "Share Koala Song" 
 | `song.json` | `name` → the kit name (else the file name) |
 | `sequence.json`, `fx.json`, `midiMapping.json` | Not imported |
 
-**Kit:** the song becomes one kit named `<song>` (a name clashing with an existing kit gets " 2", " 3"). Koala's banks map 1:1 onto Tapko's pad banks: Koala pad `pad` *n* (0–63) → Tapko pad index *n*, so A1…A16 land in `pads` and banks B–D in `bankPads`, each with Tapko's default MIDI note for that pad (bank A GM, B 60–75, C 76–91, D 92–107). Empty pads keep their default names; empty bank pads stay untouched (not written). A song using only bank A gives the same kit.json as before banks. All samples go into the kit's one `Samples/` folder (unique names; a sample used on several pads is copied once). The kit opens on the first bank with sounds.
+**Kit:** the song becomes one kit named `<song>` (a name clashing with an existing kit, or using its folder, gets " 2", " 3"). Koala's banks map 1:1 onto Tapko's pad banks: Koala pad `pad` *n* (0–63) → Tapko pad index *n*, so A1…A16 land in `pads` and banks B–D in `bankPads`, each with Tapko's default MIDI note for that pad (bank A GM, B 60–75, C 76–91, D 92–107). Empty pads keep their default names; empty bank pads stay untouched (not written). A song using only bank A gives the same kit.json as before banks. All samples go into the kit's one `Samples/` folder (unique names; a sample used on several pads is copied once). The kit opens on the first bank with sounds.
 
 **Sample pads** (`"type": "sample"`) → a single-sample pad playing a copy of the WAV:
 
@@ -718,9 +751,9 @@ Kits → Import also accepts a Koala Sampler song (`.koala`, "Share Koala Song" 
 
 Kits → Import also accepts an [SFZ](https://sfzformat.com) instrument. `SFZKitImporter.swift` turns each `.sfz` into an ordinary Tapko kit, so nothing in this format changes and older Tapko versions open the result.
 
-**What can be picked:** the folder holding the `.sfz` and its samples (the importer allows `.folder`), a `.zip` of it (a ZIP is treated as SFZ only when it holds an `.sfz` and no `kit.json`, read from its central directory), or a single `.sfz`. iOS only lets Tapko read the picked item, so a lone `.sfz` whose samples sit next to it usually reports them missing; the report says to pick the folder or a zip. Up to 8 `.sfz` files (4 folder levels deep, `__MACOSX` skipped) become one kit each, named after the file (" 2", " 3" on a clash). Sample paths are resolved relative to the `.sfz` (plus `default_path`), `\` and `/` both work, matched case-insensitively; iCloud placeholders that aren't downloaded are reported.
+**What can be picked:** the folder holding the `.sfz` and its samples (the importer allows `.folder`), a `.zip` of it (a ZIP is treated as SFZ only when it holds an `.sfz` and no `kit.json`, read from its central directory), or a single `.sfz`. iOS only lets Tapko read the picked item, so a lone `.sfz` whose samples sit next to it usually reports them missing; the report says to pick the folder or a zip. Up to 8 `.sfz` files (4 folder levels deep, `__MACOSX` skipped) become one kit each, named after the file (" 2", " 3" on a clash, including a name that would use another kit's folder). Sample paths are resolved relative to the `.sfz` (plus `default_path`), `\` and `/` both work, matched case-insensitively; iCloud placeholders that aren't downloaded are reported.
 
-**Parsing:** `<control>`, `<global>`, `<master>`, `<group>`, `<region>` with inheritance (a region takes its group's, master's and global's opcodes), `#define $NAME value`, `#include "file"` (inside the picked folder or zip), `//` and `/* */` comments, sample names with spaces, note names (`c4` = 60, `c#4`/`db4` = 61), `note_offset`/`octave_offset`. `<curve>`, `<effect>` and `<midi>` are ignored (effects are reported).
+**Parsing:** `<control>`, `<global>`, `<master>`, `<group>`, `<region>` with inheritance (a region takes its group's, master's and global's opcodes), `#define $NAME value`, `#include "file"` (inside the picked folder or zip; since 4.1 a file that includes itself, directly or through others, is skipped, and includes stop at 8 levels deep, 256 files or 16 MB of text, with a note in the report), `//` and `/* */` comments, sample names with spaces, note names (`c4` = 60, `c#4`/`db4` = 61), `note_offset`/`octave_offset`. `<curve>`, `<effect>` and `<midi>` are ignored (effects are reported).
 
 **Placement:** regions are grouped by key (`key`, or `pitch_keycenter`/`lokey` for a range). A key that is a GM drum note of bank A (36 kick, 38 snare, 42/46 hats, …) goes to that pad; the other keys fill free pads in index order A1 → D16 and get the key as `midiNote`, so a MIDI controller still plays them on their SFZ key. More than 64 keys: the rest are left out and reported. The kit opens on the first bank with sounds.
 
@@ -763,6 +796,8 @@ Every change keeps `version` at `2` and is optional on import, so older kits loa
 | 4.0 | Function pad `midiNote`/`midiChannel`; action kinds `stopLoops` and `bank` (`bankTarget`) | Ignores the note; skips the actions |
 | 4.0 | A silent pad (volume Off) writes `volume: 0` and no `volumeDB` | Reads `volume` 0 (silent) |
 | 4.0 | Trims are read as **file** frames at any host rate (no key change; see Trim Points) | Uses them as host-rate frames |
+| 4.1 | Pad `soundFX.bass` (bass shaper); `"bass"` in a `soundFX` function pad action's `effects` | Plays the pad without the bass shaper; the action leaves it out |
+| 4.1 | Kit `outputFX`; action kinds `outputFX` (`outputSections`) and `glitch` (`glitchMode`, `glitchBeats`) | Plays without Output FX; skips the actions |
 
 **4.0 features that don't change the format:** drag to reorder pads (writes ordinary pad objects at their new indices), Slice Across Pads (one WAV per slice in `Samples/`, ordinary single-sample pads), Render Pad, Koala and SFZ import (ordinary kits, see above), live loop edits and Stop All Loops (beyond its action kind). E-Drums mode and the other device settings under Global (Non-kit) Settings are never stored in kits.
 
@@ -789,5 +824,6 @@ When creating `.tapkokit` files for distribution:
 - [ ] `functionPads` contains at most 4 entries (Tapko normalizes to exactly 4), each with at most 8 `actions`
 - [ ] `actionType` (if present) is one of `"none"`, `"loadKit"`, `"sendCC"`
 - [ ] Audio files are in a supported format (wav, aif, aiff, mp3, m4a, caf, flac)
-- [ ] No path traversal in filenames (no `../` or leading `/`)
+- [ ] No path traversal in filenames (no `../` or leading `/`); sample filenames in `kit.json` are plain file names
+- [ ] At most 20,000 entries and 1 GB unpacked; declared sizes match the data
 - [ ] `createdAt` is a valid ISO 8601 date string (or omit — defaults to the import time)
